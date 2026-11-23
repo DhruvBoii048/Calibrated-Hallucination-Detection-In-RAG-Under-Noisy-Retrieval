@@ -1,0 +1,6 @@
+task,Instances,Responses,Hallucination_Responses,Hallucination_Spans
+Summarization (CNN/DM),628,3768,1165,1474
+Summarization (Recent News),315,1890,521,598
+Question Answering,989,5934,1724,2927
+Data-to-text,1033,6198,4254,9290
+Overall,2965,17790,7664,14289
