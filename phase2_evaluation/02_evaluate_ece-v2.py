@@ -9,6 +9,9 @@ def compute_ece(y_true, y_prob, n_bins=10):
     ece = 0.0
     total_samples = len(y_true)
     
+    if total_samples == 0:
+        return 0.0
+
     for i in range(n_bins):
         bin_lower, bin_upper = bin_boundaries[i], bin_boundaries[i+1]
         in_bin = (y_prob > bin_lower) & (y_prob <= bin_upper)
@@ -23,17 +26,19 @@ def compute_ece(y_true, y_prob, n_bins=10):
 
 def locate_feature_csv():
     candidates = [
-        "../RAG_dataset/outputs/ragtruth_qa_phase1_features.csv",
-        "../RAG_dataset/outputs/ragtruth_qa_phase1_features/ragtruth_qa_phase1_features.csv",
-        "RAG_dataset/outputs/ragtruth_qa_phase1_features.csv",
-        "ragtruth_qa_phase1_features.csv"
+	"cached_ragtruth_features.csv",
+       "../RAG_dataset/outputs/cached_ragtruth_features.csv"
     ]
     for p in candidates:
         if os.path.isfile(p):
             return p
-    raise FileNotFoundError("Could not locate ragtruth_qa_phase1_features.csv")
+    raise FileNotFoundError("Could not locate features CSV")
 
 def evaluate_ece_by_noise_tier(model_path="models/calibrated_pipeline.pkl"):
+    if not os.path.exists(model_path):
+        print(f"[ERROR] Trained model file '{model_path}' not found. Please run 01_train_calibrated_model.py first.")
+        return
+
     csv_path = locate_feature_csv()
     df = pd.read_csv(csv_path)
     pipeline = joblib.load(model_path)
@@ -50,7 +55,7 @@ def evaluate_ece_by_noise_tier(model_path="models/calibrated_pipeline.pkl"):
             continue
             
         X_sub = sub_df[feature_cols].values
-        y_sub = sub_df['is_hallucination'].values
+        y_sub = sub_df['is_hallucination'].astype(int).values
         probs = pipeline.predict_proba(X_sub)[:, 1]
         
         auroc = roc_auc_score(y_sub, probs) if len(np.unique(y_sub)) > 1 else np.nan
@@ -58,7 +63,8 @@ def evaluate_ece_by_noise_tier(model_path="models/calibrated_pipeline.pkl"):
         brier = brier_score_loss(y_sub, probs)
         
         tier_name = f"Noise {int(noise*100)}%"
-        print(f"{tier_name:<15} | {len(sub_df):<8} | {auroc:<8.4f} | {ece:<15.4f} | {brier:<12.4f}")
+        auroc_str = f"{auroc:.4f}" if not np.isnan(auroc) else "N/A"
+        print(f"{tier_name:<15} | {len(sub_df):<8} | {auroc_str:<8} | {ece:<15.4f} | {brier:<12.4f}")
 
 if __name__ == "__main__":
     evaluate_ece_by_noise_tier()

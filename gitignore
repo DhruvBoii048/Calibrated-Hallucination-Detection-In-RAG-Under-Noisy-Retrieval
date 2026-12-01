@@ -131,6 +131,7 @@ celerybeat.pid
 env/
 venv/
 ENV/
+rag/
 env.bak/
 venv.bak/
 

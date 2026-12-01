@@ -6,24 +6,26 @@ import matplotlib.pyplot as plt
 
 def locate_feature_csv():
     candidates = [
-        "../RAG_dataset/outputs/ragtruth_qa_phase1_features.csv",
-        "../RAG_dataset/outputs/ragtruth_qa_phase1_features/ragtruth_qa_phase1_features.csv",
-        "RAG_dataset/outputs/ragtruth_qa_phase1_features.csv",
-        "ragtruth_qa_phase1_features.csv"
+	"cached_ragtruth_features.csv",
+        "../RAG_dataset/outputs/cached_ragtruth_features.csv"
     ]
     for p in candidates:
         if os.path.isfile(p):
             return p
-    raise FileNotFoundError("Could not locate ragtruth_qa_phase1_features.csv")
+    raise FileNotFoundError("Could not locate features CSV")
 
 def plot_risk_coverage_curve(model_path="models/calibrated_pipeline.pkl", output_plot="results/risk_coverage_curve.png"):
+    if not os.path.exists(model_path):
+        print(f"[ERROR] Trained model file '{model_path}' not found. Please run 01_train_calibrated_model.py first.")
+        return
+
     csv_path = locate_feature_csv()
     df = pd.read_csv(csv_path).dropna(subset=['mean_logprob', 'emb_distance', 'nli_entailment', 'is_hallucination'])
     pipeline = joblib.load(model_path)
     
     feature_cols = ['mean_logprob', 'emb_distance', 'nli_entailment']
     X = df[feature_cols].values
-    y_true = df['is_hallucination'].values # 1 = Hallucination, 0 = Grounded
+    y_true = df['is_hallucination'].astype(int).values # 1 = Hallucination, 0 = Grounded
     
     # Grounded confidence = 1 - P(Hallucination)
     p_grounded = 1.0 - pipeline.predict_proba(X)[:, 1]
